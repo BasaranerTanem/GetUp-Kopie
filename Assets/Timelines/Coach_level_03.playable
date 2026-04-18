@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: AnimationPlayableAsset
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
   m_Clip: {fileID: 7400000, guid: 722377bdf887741289baf8eb6c7af770, type: 2}
-  m_Position: {x: -1.4964132, y: -0.3, z: 2}
-  m_EulerAngles: {x: 0, y: 0, z: 0}
+  m_Position: {x: -1.4964132, y: 0, z: 2}
+  m_EulerAngles: {x: 0, y: 180, z: 0}
   m_UseTrackMatchFields: 1
   m_MatchTargetFields: 63
   m_RemoveStartOffset: 1

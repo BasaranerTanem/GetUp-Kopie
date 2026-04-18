@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Oculus.VR::OVRRuntimeSettings
   handSkeletonVersion: 1
   colorSpace: 7
-  requestsVisualFaceTracking: 1
-  requestsAudioFaceTracking: 1
-  enableFaceTrackingVisemesOutput: 1
+  requestsVisualFaceTracking: 0
+  requestsAudioFaceTracking: 0
+  enableFaceTrackingVisemesOutput: 0
   telemetryProjectGuid: f713011a-22e2-4004-ac78-4e911d9671bb
   bodyTrackingFidelity: 2
   bodyTrackingJointSet: 1
