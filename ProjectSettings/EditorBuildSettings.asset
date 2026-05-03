@@ -8,8 +8,8 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/Game/BootMenu.unity
     guid: 86832f1d7267d47fabdbffa751d3fee8
-  - enabled: 1
-    path: Assets/Scenes/Game/GetUp.unity
+  - enabled: 0
+    path: Assets/Scenes/Game/GetUp-Synty.unity
     guid: 4ac72996d0e564ed4bbfbdf24bc1f8e1
   - enabled: 0
     path: Assets/Scenes/PushNotifTutorial.unity
@@ -35,6 +35,9 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Samples/Meta XR Movement SDK/83.0.0/Advanced Samples/Scenes/MovementAIMotionSynthesizer.unity
     guid: b3a905b2041c1184eb5b2ec2bd1917c6
+  - enabled: 1
+    path: Assets/Scenes/Game/Sidekick_Customization.unity
+    guid: 9f9541e7c1502ba4fb0521a8fea6c033
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: 5d563f6de6d3d47af94b2b2bc79ca783, type: 2}
     UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: 79726cec3747347a78ff0fe7edbb6ba7, type: 2}
