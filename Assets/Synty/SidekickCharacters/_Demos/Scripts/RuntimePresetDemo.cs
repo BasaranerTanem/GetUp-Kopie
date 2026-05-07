@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Random = UnityEngine.Random;
 
 namespace Synty.SidekickCharacters.Demo
@@ -37,6 +38,14 @@ namespace Synty.SidekickCharacters.Demo
 
         public Vector3 spawnPosition = new Vector3(1f, 0f, 2f);
 
+        public Slider bodySizeSlider;
+
+        private float _bodySizeHeavyBlendValue;
+        private float _bodySizeSkinnyBlendValue;
+        private GameObject _currentCharacter;
+
+
+
         private Dictionary<CharacterPartType, Dictionary<string, SidekickPart>> _partLibrary;
 
         //public TextMeshProUGUI _loadingText;
@@ -44,6 +53,7 @@ namespace Synty.SidekickCharacters.Demo
         /// <inheritdoc cref="Start"/>
         void Start()
         {
+
             Debug.Log("RuntimePresetDemo Start called.");
 
             _dbManager = new DatabaseManager();
@@ -140,18 +150,56 @@ namespace Synty.SidekickCharacters.Demo
                 Debug.LogError("RuntimePresetDemo cannot pick color preset because none were loaded.");
             }
 
-            //if (_loadingText != null)
-            //{
-            //    _loadingText.enabled = false;
-            //}
-            //else
-            //{
-            //    Debug.LogWarning("RuntimePresetDemo loading text reference is missing.");
-            //}
+            //Listen for slider changes
+            bodySizeSlider.onValueChanged.AddListener(SetBodySize);
 
             Debug.Log("RuntimePresetDemo calling UpdateModel.");
             UpdateModel();
+
+            // Apply initial body size blend values
+            ApplyBodySizeBlendValues();
         }
+
+
+        public void SetBodySize(float newValue)
+        {
+            if (newValue > 0)
+            {
+                _bodySizeHeavyBlendValue = newValue;
+                _bodySizeSkinnyBlendValue = 0;
+                _sidekickRuntime.BodySizeHeavyBlendValue = newValue;
+                _sidekickRuntime.BodySizeSkinnyBlendValue = 0;
+            }
+            else if (newValue < 0)
+            {
+                _bodySizeHeavyBlendValue = 0;
+                _bodySizeSkinnyBlendValue = -newValue;
+                _sidekickRuntime.BodySizeHeavyBlendValue = 0;
+                _sidekickRuntime.BodySizeSkinnyBlendValue = -newValue;
+            }
+            else
+            {
+                _bodySizeHeavyBlendValue = 0;
+                _bodySizeSkinnyBlendValue = 0;
+                _sidekickRuntime.BodySizeHeavyBlendValue = 0;
+                _sidekickRuntime.BodySizeSkinnyBlendValue = 0;
+            }
+
+            ApplyBodySizeBlendValues();
+        }
+
+        private void ApplyBodySizeBlendValues()
+        {
+            if (_currentCharacter == null)
+            {
+                return;
+            }
+
+            _sidekickRuntime.UpdateBlendShapes(_currentCharacter);
+            _sidekickRuntime.ProcessRigMovementOnBlendShapeChange(SidekickBlendShapeRigMovement.GetAllForProcessing(_dbManager));
+            _sidekickRuntime.ProcessBoneMovement(_currentCharacter);
+        }
+
         private void LogDict(string name, Dictionary<string, SidekickPartPreset> dict)
         {
             Debug.Log($"{name} count: {dict.Count}");
@@ -389,12 +437,6 @@ namespace Synty.SidekickCharacters.Demo
                 return;
             }
 
-            SidekickBodyShapePreset bodyPreset = _availableBodyShapes[_currentBodyShapePresetIndex];
-            _sidekickRuntime.BodyTypeBlendValue = bodyPreset.BodyType;
-            _sidekickRuntime.BodySizeHeavyBlendValue = bodyPreset.BodySize > 0 ? bodyPreset.BodySize : 0;
-            _sidekickRuntime.BodySizeSkinnyBlendValue = bodyPreset.BodySize < 0 ? -bodyPreset.BodySize : 0;
-            _sidekickRuntime.MusclesBlendValue = bodyPreset.Musculature;
-
             List<SidekickColorPresetRow> colorRows = SidekickColorPresetRow.GetAllByPreset(_dbManager, _availableColorPresets[_currentColorPresetIndex]);
             foreach (SidekickColorPresetRow row in colorRows)
             {
@@ -423,6 +465,8 @@ namespace Synty.SidekickCharacters.Demo
             // Create a new character using the selected parts using the Sidekicks API.
             character = _sidekickRuntime.CreateCharacter(_OUTPUT_MODEL_NAME, partsToUse, false, true);
 
+            _currentCharacter = character;
+
             if (character != null && character.GetComponentsInChildren<SkinnedMeshRenderer>().Length > 0)
             {
                 character.transform.position = spawnPosition;
@@ -434,7 +478,7 @@ namespace Synty.SidekickCharacters.Demo
                 Debug.LogError($"Character load failed: CreateCharacter returned {(character == null ? "null" : "a model with no skinned meshes")}.");
             }
 
-            
+      
         }
 
         /// <summary>
