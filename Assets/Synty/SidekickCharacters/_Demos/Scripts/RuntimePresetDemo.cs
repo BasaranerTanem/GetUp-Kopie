@@ -26,12 +26,14 @@ namespace Synty.SidekickCharacters.Demo
         private Dictionary<string, SidekickPartPreset> _availableLowerBodyPresetDictionary = new Dictionary<string, SidekickPartPreset>();
         private List<SidekickBodyShapePreset> _availableBodyShapes = new List<SidekickBodyShapePreset>();
         private List<SidekickColorPreset> _availableColorPresets = new List<SidekickColorPreset>();
+        private List<SidekickColorPreset> _availableSkinColorPresets = new List<SidekickColorPreset>();
 
         private int _currentHeadPresetIndex = 0;
         private int _currentUpperBodyPresetIndex = 0;
         private int _currentLowerBodyPresetIndex = 0;
         private int _currentBodyShapePresetIndex = 0;
         private int _currentColorPresetIndex = 0;
+        private int _currentSkinColorPresetIndex = 0;
 
         private DatabaseManager _dbManager;
         private SidekickRuntime _sidekickRuntime;
@@ -39,9 +41,14 @@ namespace Synty.SidekickCharacters.Demo
         public Vector3 spawnPosition = new Vector3(1f, 0f, 2f);
 
         public Slider bodySizeSlider;
+        public Slider bodyTypeSlider;
+
+        public Slider muscleMassSlider;
 
         private float _bodySizeHeavyBlendValue;
         private float _bodySizeSkinnyBlendValue;
+        private float _bodyTypeBlendValue;
+        private float _muscleMassBlendValue;
         private GameObject _currentCharacter;
 
 
@@ -69,14 +76,31 @@ namespace Synty.SidekickCharacters.Demo
             Debug.Log("MappedPartDictionary is null? " + (_partLibrary == null));
             Debug.Log("MappedPartDictionary count: " + (_partLibrary == null ? -1 : _partLibrary.Count));
 
+            // Get the "Modern - civilians" filter
+            SidekickPresetFilter filter = SidekickPresetFilter.GetByTerm(_dbManager, "Modern - Civilians");
+            List<SidekickPartPreset> filteredPresets = null;
+            if (_sidekickRuntime.MappedPresetFilterDictionary.TryGetValue(filter.Term, out List<SidekickPartPreset> fps))
+            {
+                filteredPresets = fps;
+                Debug.Log("Filtered presets count: " + filteredPresets.Count);
+            }
+            else
+            {
+                Debug.LogWarning("Filter 'Modern - civilians' not found or no presets associated.");
+            }
+
             foreach (PartGroup partGroup in Enum.GetValues(typeof(PartGroup)))
             {
                 // only filter head part presets by species
                 List<SidekickPartPreset> presets = SidekickPartPreset.GetAllByGroup(_dbManager, partGroup);
+                if (filteredPresets != null)
+                {
+                    presets = presets.Where(p => filteredPresets.Contains(p)).ToList();
+                }
                 List<string> presetNames = new List<string>();
                 if (presets.Count < 1)
                 {
-                    Debug.LogWarning("No parts found for " + partGroup + ". Please add at least 1 Sidekicks content pack.");
+                    Debug.LogWarning("No parts found for " + partGroup + " after filtering. Please add at least 1 Sidekicks content pack or check the filter.");
                     continue;
                 }
 
@@ -107,7 +131,8 @@ namespace Synty.SidekickCharacters.Demo
 
             // An example of how to retrieve color presets from the database. To retrieve presets for other areas of the material, use the ColorGroup
             // enum to retrieve other presets.
-            _availableColorPresets = SidekickColorPreset.GetAllByColorGroup(_dbManager, ColorGroup.Outfits);
+            _availableColorPresets = SidekickColorPreset.GetAllByColorGroupAndSpecies(_dbManager, ColorGroup.Outfits, SidekickSpecies.GetByName(_dbManager, "Human"));
+            _availableSkinColorPresets = SidekickColorPreset.GetAllByColorGroupAndSpecies(_dbManager, ColorGroup.Species, SidekickSpecies.GetByName(_dbManager, "Human"));
 
             Debug.Log("===== SIDEKICK DEBUG START =====");
 
@@ -116,6 +141,7 @@ namespace Synty.SidekickCharacters.Demo
             Debug.Log("LowerBody presets loaded: " + _availableLowerBodyPresetDictionary.Count);
             Debug.Log("Body shapes loaded: " + _availableBodyShapes.Count);
             Debug.Log("Color presets loaded: " + _availableColorPresets.Count);
+            Debug.Log("Skin color presets loaded: " + _availableSkinColorPresets.Count);
 
             LogDict("Head", _availableHeadPresetDictionary);
             LogDict("UpperBody", _availableUpperBodyPresetDictionary);
@@ -149,17 +175,37 @@ namespace Synty.SidekickCharacters.Demo
             {
                 Debug.LogError("RuntimePresetDemo cannot pick color preset because none were loaded.");
             }
+            if (_availableSkinColorPresets.Count > 0)
+            {
+                _currentSkinColorPresetIndex = Random.Range(0, _availableSkinColorPresets.Count - 1);
+            }
+            else
+            {
+                Debug.LogError("RuntimePresetDemo cannot pick skin color preset because none were loaded.");
+            }
 
             //Listen for slider changes
             bodySizeSlider.onValueChanged.AddListener(SetBodySize);
+            bodyTypeSlider.onValueChanged.AddListener(SetBodyType);
+            muscleMassSlider.onValueChanged.AddListener(SetMuscleMass);
+
 
             Debug.Log("RuntimePresetDemo calling UpdateModel.");
             UpdateModel();
 
-            // Apply initial body size blend values
-            ApplyBodySizeBlendValues();
+            // Apply initial blend values
+            ApplyBlendValues();
+
+
         }
 
+        private void SetMuscleMass(float newValue)
+        {
+            _muscleMassBlendValue = newValue;
+            _sidekickRuntime.MusclesBlendValue = newValue;
+
+            ApplyBlendValues();
+        }
 
         public void SetBodySize(float newValue)
         {
@@ -185,10 +231,19 @@ namespace Synty.SidekickCharacters.Demo
                 _sidekickRuntime.BodySizeSkinnyBlendValue = 0;
             }
 
-            ApplyBodySizeBlendValues();
+            ApplyBlendValues();
         }
 
-        private void ApplyBodySizeBlendValues()
+
+        public void SetBodyType(float newValue)
+        {
+            _bodyTypeBlendValue = newValue;
+            _sidekickRuntime.BodyTypeBlendValue = newValue;
+
+            ApplyBlendValues();
+        }
+
+        private void ApplyBlendValues()
         {
             if (_currentCharacter == null)
             {
@@ -349,6 +404,34 @@ namespace Synty.SidekickCharacters.Demo
 
             UpdateModel();
         }
+        /// <summary>
+        ///    Handles the click on the forward button for the Skin Color Preset.
+        /// </summary>
+
+        public void ForwardSkinColorPreset()
+        {
+            _currentSkinColorPresetIndex++;
+            if (_currentSkinColorPresetIndex >= _availableSkinColorPresets.Count)
+            {
+                _currentSkinColorPresetIndex = 0;
+            }
+
+            UpdateModel();
+        }
+
+        /// <summary>
+        ///     Handles the click on the backward button for the Skin Color Preset.
+        /// </summary>
+        public void BackwardSkinColorPreset()
+        {
+            _currentSkinColorPresetIndex--;
+            if (_currentSkinColorPresetIndex < 0)
+            {
+                _currentSkinColorPresetIndex = _availableSkinColorPresets.Count - 1;
+            }
+
+            UpdateModel();
+        }
 
         /// <summary>
         ///     Updates the created character model.
@@ -376,6 +459,11 @@ namespace Synty.SidekickCharacters.Demo
             if (_availableColorPresets.Count < 1)
             {
                 Debug.LogError("Character load failed: no color presets were loaded.");
+                return;
+            }
+            if (_availableSkinColorPresets.Count < 1)
+            {
+                Debug.LogError("Character load failed: no skin color presets were loaded.");
                 return;
             }
 
@@ -453,6 +541,23 @@ namespace Synty.SidekickCharacters.Demo
                     }
                 }
             }
+            List<SidekickColorPresetRow> skinColorRows = SidekickColorPresetRow.GetAllByPreset(_dbManager, _availableSkinColorPresets[_currentSkinColorPresetIndex]);
+            foreach (SidekickColorPresetRow row in skinColorRows)
+            {
+                SidekickColorRow colorRow = SidekickColorRow.CreateFromPresetColorRow(row);
+
+                foreach (ColorType property in Enum.GetValues(typeof(ColorType)))
+                {
+                    try
+                    {
+                        _sidekickRuntime.UpdateColor(property, colorRow);
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogError($"Skin color update failed for '{property}': {exception.Message}");
+                    }
+                }
+            }
 
             // Check for an existing copy of the model, if it exists, delete it so that we don't end up with duplicates.
             GameObject character = GameObject.Find(_OUTPUT_MODEL_NAME);
@@ -478,7 +583,7 @@ namespace Synty.SidekickCharacters.Demo
                 Debug.LogError($"Character load failed: CreateCharacter returned {(character == null ? "null" : "a model with no skinned meshes")}.");
             }
 
-      
+
         }
 
         /// <summary>
