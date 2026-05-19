@@ -10,6 +10,9 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 using Random = UnityEngine.Random;
 
 namespace Synty.SidekickCharacters.Demo
@@ -21,14 +24,11 @@ namespace Synty.SidekickCharacters.Demo
     {
         private readonly string _OUTPUT_MODEL_NAME = "Sidekick Character";
 
-        private Dictionary<string, SidekickPartPreset> _availableHeadPresetDictionary = new Dictionary<string, SidekickPartPreset>();
         private Dictionary<string, SidekickPartPreset> _availableUpperBodyPresetDictionary = new Dictionary<string, SidekickPartPreset>();
         private Dictionary<string, SidekickPartPreset> _availableLowerBodyPresetDictionary = new Dictionary<string, SidekickPartPreset>();
-        private List<SidekickBodyShapePreset> _availableBodyShapes = new List<SidekickBodyShapePreset>();
         private List<SidekickColorPreset> _availableColorPresets = new List<SidekickColorPreset>();
         private List<SidekickColorPreset> _availableSkinColorPresets = new List<SidekickColorPreset>();
 
-        private int _currentHeadPresetIndex = 0;
         private int _currentUpperBodyPresetIndex = 0;
         private int _currentLowerBodyPresetIndex = 0;
         private int _currentBodyShapePresetIndex = 0;
@@ -45,6 +45,9 @@ namespace Synty.SidekickCharacters.Demo
 
         public Slider muscleMassSlider;
 
+        [Tooltip("Prefab path that will be created when saving the current character.")]
+        public string savedCharacterPrefabPath = "Assets/Prefabs/SavedSidekickCharacter.prefab";
+
         private float _bodySizeHeavyBlendValue;
         private float _bodySizeSkinnyBlendValue;
         private float _bodyTypeBlendValue;
@@ -55,10 +58,34 @@ namespace Synty.SidekickCharacters.Demo
 
         private Dictionary<CharacterPartType, Dictionary<string, SidekickPart>> _partLibrary;
 
+        private string headPartName = "";
+        private string hairPartName = "";
+        private string eyebrowLeftPartName = "";
+        private string eyebrowRightPartName = "";
+        private string nosePartName = "";
+        private string eyeLeftPartName = "";
+        private string eyeRightPartName = "";
+        private string earLeftPartName = "";
+        private string earRightPartName = "";
+
+        private List<string> _headPartNames = new List<string>();
+        private List<string> _hairPartNames = new List<string>();
+        private List<string> _eyebrowLeftPartNames = new List<string>();
+        private List<string> _nosePartNames = new List<string>();
+        private List<string> _eyeLeftPartNames = new List<string>();
+        private List<string> _earLeftPartNames = new List<string>();
+
+        private int _currentHeadPartIndex = 0;
+        private int _currentHairPartIndex = 0;
+        private int _currentEyebrowLeftIndex = 0;
+        private int _currentNosePartIndex = 0;
+        private int _currentEyeLeftIndex = 0;
+        private int _currentEarLeftIndex = 0;
+
         //public TextMeshProUGUI _loadingText;
 
         /// <inheritdoc cref="Start"/>
-        void Start()
+        async void Start()
         {
 
             Debug.Log("RuntimePresetDemo Start called.");
@@ -71,7 +98,7 @@ namespace Synty.SidekickCharacters.Demo
             Debug.Log("Material loaded? " + (material != null));
 
             _sidekickRuntime = new SidekickRuntime(model, material, null, _dbManager);
-            SidekickRuntime.PopulateToolData(_sidekickRuntime);
+            await SidekickRuntime.PopulateToolData(_sidekickRuntime);
             _partLibrary = _sidekickRuntime.MappedPartDictionary;
             Debug.Log("MappedPartDictionary is null? " + (_partLibrary == null));
             Debug.Log("MappedPartDictionary count: " + (_partLibrary == null ? -1 : _partLibrary.Count));
@@ -110,9 +137,6 @@ namespace Synty.SidekickCharacters.Demo
                     {
                         switch (partGroup)
                         {
-                            case PartGroup.Head:
-                                _availableHeadPresetDictionary.Add(preset.Name, preset);
-                                break;
 
                             case PartGroup.UpperBody:
                                 _availableUpperBodyPresetDictionary.Add(preset.Name, preset);
@@ -127,7 +151,6 @@ namespace Synty.SidekickCharacters.Demo
                 }
             }
 
-            _availableBodyShapes = SidekickBodyShapePreset.GetAll(_dbManager);
 
             // An example of how to retrieve color presets from the database. To retrieve presets for other areas of the material, use the ColorGroup
             // enum to retrieve other presets.
@@ -136,14 +159,11 @@ namespace Synty.SidekickCharacters.Demo
 
             Debug.Log("===== SIDEKICK DEBUG START =====");
 
-            Debug.Log("Head presets loaded: " + _availableHeadPresetDictionary.Count);
             Debug.Log("UpperBody presets loaded: " + _availableUpperBodyPresetDictionary.Count);
             Debug.Log("LowerBody presets loaded: " + _availableLowerBodyPresetDictionary.Count);
-            Debug.Log("Body shapes loaded: " + _availableBodyShapes.Count);
             Debug.Log("Color presets loaded: " + _availableColorPresets.Count);
             Debug.Log("Skin color presets loaded: " + _availableSkinColorPresets.Count);
 
-            LogDict("Head", _availableHeadPresetDictionary);
             LogDict("UpperBody", _availableUpperBodyPresetDictionary);
             LogDict("LowerBody", _availableLowerBodyPresetDictionary);
 
@@ -153,19 +173,13 @@ namespace Synty.SidekickCharacters.Demo
                 Debug.Log($"Part type: {group.Key}, count: {group.Value.Count}");
             }
 
+            PopulateHeadPartOptions();
+
             Debug.Log("===== SIDEKICK DEBUG END =====");
 
-            _currentHeadPresetIndex = Random.Range(0, _availableHeadPresetDictionary.Count - 1);
             _currentUpperBodyPresetIndex = Random.Range(0, _availableUpperBodyPresetDictionary.Count - 1);
             _currentLowerBodyPresetIndex = Random.Range(0, _availableLowerBodyPresetDictionary.Count - 1);
-            if (_availableBodyShapes.Count > 0)
-            {
-                _currentBodyShapePresetIndex = Random.Range(0, _availableBodyShapes.Count - 1);
-            }
-            else
-            {
-                Debug.LogError("RuntimePresetDemo cannot pick body shape preset because none were loaded.");
-            }
+
 
             if (_availableColorPresets.Count > 0)
             {
@@ -265,31 +279,361 @@ namespace Synty.SidekickCharacters.Demo
             }
         }
 
-        /// <summary>
-        ///     Handles the click on the forward button for the Head Preset.
-        /// </summary>
-        public void ForwardHeadPreset()
+        private void PopulateHeadPartOptions()
         {
-            _currentHeadPresetIndex++;
-            if (_currentHeadPresetIndex >= _availableHeadPresetDictionary.Count)
+            _headPartNames = GetSortedPartNames(CharacterPartType.Head);
+            _hairPartNames = GetSortedPartNames(CharacterPartType.Hair);
+            _eyebrowLeftPartNames = GetSortedPartNames(CharacterPartType.EyebrowLeft);
+            _nosePartNames = GetSortedPartNames(CharacterPartType.Nose);
+            _eyeLeftPartNames = GetSortedPartNames(CharacterPartType.EyeLeft);
+            _earLeftPartNames = GetSortedPartNames(CharacterPartType.EarLeft);
+
+            if (_headPartNames.Count > 0 && string.IsNullOrEmpty(headPartName))
             {
-                _currentHeadPresetIndex = 0;
+                headPartName = _headPartNames[0];
             }
 
+            if (_hairPartNames.Count > 0 && string.IsNullOrEmpty(hairPartName))
+            {
+                hairPartName = _hairPartNames[0];
+            }
+
+            if (_eyebrowLeftPartNames.Count > 0 && string.IsNullOrEmpty(eyebrowLeftPartName))
+            {
+                eyebrowLeftPartName = _eyebrowLeftPartNames[0];
+            }
+
+            if (_nosePartNames.Count > 0 && string.IsNullOrEmpty(nosePartName))
+            {
+                nosePartName = _nosePartNames[0];
+            }
+
+            if (_eyeLeftPartNames.Count > 0 && string.IsNullOrEmpty(eyeLeftPartName))
+            {
+                eyeLeftPartName = _eyeLeftPartNames[0];
+            }
+
+            if (_earLeftPartNames.Count > 0 && string.IsNullOrEmpty(earLeftPartName))
+            {
+                earLeftPartName = _earLeftPartNames[0];
+            }
+
+            _currentHeadPartIndex = Math.Max(0, _headPartNames.IndexOf(headPartName));
+            _currentHairPartIndex = Math.Max(0, _hairPartNames.IndexOf(hairPartName));
+            _currentEyebrowLeftIndex = Math.Max(0, _eyebrowLeftPartNames.IndexOf(eyebrowLeftPartName));
+            _currentNosePartIndex = Math.Max(0, _nosePartNames.IndexOf(nosePartName));
+            _currentEyeLeftIndex = Math.Max(0, _eyeLeftPartNames.IndexOf(eyeLeftPartName));
+            _currentEarLeftIndex = Math.Max(0, _earLeftPartNames.IndexOf(earLeftPartName));
+
+            SyncRightSideFromLeftSelection();
+        }
+
+        private List<string> GetSortedPartNames(CharacterPartType partType)
+        {
+            if (_partLibrary == null || !_partLibrary.TryGetValue(partType, out var partDictionary))
+            {
+                return new List<string>();
+            }
+
+            return partDictionary.Keys.OrderBy(x => x).ToList();
+        }
+
+        private void SyncRightSideFromLeftSelection()
+        {
+            eyebrowRightPartName = FindMatchingRightPart(CharacterPartType.EyebrowRight, eyebrowLeftPartName);
+            eyeRightPartName = FindMatchingRightPart(CharacterPartType.EyeRight, eyeLeftPartName);
+            earRightPartName = FindMatchingRightPart(CharacterPartType.EarRight, earLeftPartName);
+        }
+
+        private string FindMatchingRightPart(CharacterPartType rightType, string leftPartName)
+        {
+            if (string.IsNullOrEmpty(leftPartName) || _partLibrary == null || !_partLibrary.TryGetValue(rightType, out var rightDictionary))
+            {
+                return string.Empty;
+            }
+
+            // If there is only one matching right-side part available,
+            // use it as the default choice instead of trying to derive a name.
+            if ((rightType == CharacterPartType.EyeRight || rightType == CharacterPartType.EarRight) && rightDictionary.Count == 1)
+            {
+                return rightDictionary.Keys.First();
+            }
+
+            if (rightType == CharacterPartType.EyebrowRight)
+            {
+                string eyebrowCandidate = FindMatchingEyebrowRightName(leftPartName);
+                if (!string.IsNullOrEmpty(eyebrowCandidate) && rightDictionary.ContainsKey(eyebrowCandidate))
+                {
+                    return eyebrowCandidate;
+                }
+            }
+
+            if (rightType == CharacterPartType.EarRight)
+            {
+                string earCandidate = FindMatchingEarRightName(leftPartName);
+                if (!string.IsNullOrEmpty(earCandidate) && rightDictionary.ContainsKey(earCandidate))
+                {
+                    return earCandidate;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private string FindMatchingEarRightName(string leftPartName)
+        {
+            if (leftPartName.Contains("_07EARL_") || leftPartName.EndsWith("_07EARL__HU01", StringComparison.OrdinalIgnoreCase))
+            {
+                return leftPartName.Replace("_07EARL_", "_08EARR_")
+                    .Replace("_07EARL_HU01", "_08EARR_HU01");
+            }
+
+            return string.Empty;
+        }
+
+
+        private string FindMatchingEyebrowRightName(string leftPartName)
+        {
+            if (leftPartName.Contains("_03EBRL_") || leftPartName.EndsWith("_03EBRL_HU01", StringComparison.OrdinalIgnoreCase))
+            {
+                return leftPartName.Replace("_03EBRL_", "_04EBRR_")
+                    .Replace("_03EBRL", "_04EBRR");
+            }
+
+            return string.Empty;
+        }
+        private void AddHeadParts(List<SkinnedMeshRenderer> partsToUse)
+        {
+            AddPartByName(CharacterPartType.Head, headPartName, partsToUse, true);
+            AddPartByName(CharacterPartType.Hair, hairPartName, partsToUse);
+            AddPartByName(CharacterPartType.EyebrowLeft, eyebrowLeftPartName, partsToUse);
+            AddPartByName(CharacterPartType.EyebrowRight, eyebrowRightPartName, partsToUse);
+            AddPartByName(CharacterPartType.Nose, nosePartName, partsToUse);
+            AddPartByName(CharacterPartType.EyeLeft, eyeLeftPartName, partsToUse);
+            AddPartByName(CharacterPartType.EyeRight, eyeRightPartName, partsToUse);
+            AddPartByName(CharacterPartType.EarLeft, earLeftPartName, partsToUse);
+            AddPartByName(CharacterPartType.EarRight, earRightPartName, partsToUse);
+        }
+
+        private void AddPartByName(CharacterPartType partType, string partName, List<SkinnedMeshRenderer> partsToUse, bool required = false)
+        {
+            if (string.IsNullOrEmpty(partName))
+            {
+                if (required)
+                {
+                    Debug.LogError($"Manual head part setup requires a '{partType}' name.");
+                }
+                return;
+            }
+
+            if (_partLibrary == null || !_partLibrary.TryGetValue(partType, out var partDictionary))
+            {
+                Debug.LogError($"Part library missing type: {partType}");
+                return;
+            }
+
+            if (!partDictionary.TryGetValue(partName, out SidekickPart part))
+            {
+                Debug.LogError($"Manual head part not found: {partName} for {partType}");
+                return;
+            }
+
+            GameObject partModel = part.GetPartModel();
+            if (partModel == null)
+            {
+                Debug.LogError($"Manual head part model could not be loaded: {partName}");
+                return;
+            }
+
+            SkinnedMeshRenderer renderer = partModel.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (renderer == null)
+            {
+                Debug.LogError($"Manual head part has no SkinnedMeshRenderer: {partName}");
+                return;
+            }
+
+            partsToUse.Add(renderer);
+        }
+
+
+
+        public void ForwardHeadPart()
+        {
+            if (_headPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentHeadPartIndex = (_currentHeadPartIndex + 1) % _headPartNames.Count;
+            headPartName = _headPartNames[_currentHeadPartIndex];
             UpdateModel();
         }
 
-        /// <summary>
-        ///     Handles the click on the backward button for the Head Preset.
-        /// </summary>
-        public void BackwardHeadPreset()
+        public void BackwardHeadPart()
         {
-            _currentHeadPresetIndex--;
-            if (_currentHeadPresetIndex < 0)
+            if (_headPartNames.Count == 0)
             {
-                _currentHeadPresetIndex = _availableHeadPresetDictionary.Count - 1;
+                return;
             }
 
+            _currentHeadPartIndex--;
+            if (_currentHeadPartIndex < 0)
+            {
+                _currentHeadPartIndex = _headPartNames.Count - 1;
+            }
+
+            headPartName = _headPartNames[_currentHeadPartIndex];
+            UpdateModel();
+        }
+
+        public void ForwardHairPart()
+        {
+            if (_hairPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentHairPartIndex = (_currentHairPartIndex + 1) % _hairPartNames.Count;
+            hairPartName = _hairPartNames[_currentHairPartIndex];
+            UpdateModel();
+        }
+
+        public void BackwardHairPart()
+        {
+            if (_hairPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentHairPartIndex--;
+            if (_currentHairPartIndex < 0)
+            {
+                _currentHairPartIndex = _hairPartNames.Count - 1;
+            }
+
+            hairPartName = _hairPartNames[_currentHairPartIndex];
+            UpdateModel();
+        }
+
+        public void ForwardEyebrowLeftPart()
+        {
+            if (_eyebrowLeftPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentEyebrowLeftIndex = (_currentEyebrowLeftIndex + 1) % _eyebrowLeftPartNames.Count;
+            eyebrowLeftPartName = _eyebrowLeftPartNames[_currentEyebrowLeftIndex];
+            SyncRightSideFromLeftSelection();
+            UpdateModel();
+        }
+
+        public void BackwardEyebrowLeftPart()
+        {
+            if (_eyebrowLeftPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentEyebrowLeftIndex--;
+            if (_currentEyebrowLeftIndex < 0)
+            {
+                _currentEyebrowLeftIndex = _eyebrowLeftPartNames.Count - 1;
+            }
+
+            eyebrowLeftPartName = _eyebrowLeftPartNames[_currentEyebrowLeftIndex];
+            SyncRightSideFromLeftSelection();
+            UpdateModel();
+        }
+
+        public void ForwardNosePart()
+        {
+            if (_nosePartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentNosePartIndex = (_currentNosePartIndex + 1) % _nosePartNames.Count;
+            nosePartName = _nosePartNames[_currentNosePartIndex];
+            UpdateModel();
+        }
+
+        public void BackwardNosePart()
+        {
+            if (_nosePartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentNosePartIndex--;
+            if (_currentNosePartIndex < 0)
+            {
+                _currentNosePartIndex = _nosePartNames.Count - 1;
+            }
+
+            nosePartName = _nosePartNames[_currentNosePartIndex];
+            UpdateModel();
+        }
+
+        public void ForwardEyeLeftPart()
+        {
+            if (_eyeLeftPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentEyeLeftIndex = (_currentEyeLeftIndex + 1) % _eyeLeftPartNames.Count;
+            eyeLeftPartName = _eyeLeftPartNames[_currentEyeLeftIndex];
+            SyncRightSideFromLeftSelection();
+            UpdateModel();
+        }
+
+        public void BackwardEyeLeftPart()
+        {
+            if (_eyeLeftPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentEyeLeftIndex--;
+            if (_currentEyeLeftIndex < 0)
+            {
+                _currentEyeLeftIndex = _eyeLeftPartNames.Count - 1;
+            }
+
+            eyeLeftPartName = _eyeLeftPartNames[_currentEyeLeftIndex];
+            SyncRightSideFromLeftSelection();
+            UpdateModel();
+        }
+
+        public void ForwardEarLeftPart()
+        {
+            if (_earLeftPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentEarLeftIndex = (_currentEarLeftIndex + 1) % _earLeftPartNames.Count;
+            earLeftPartName = _earLeftPartNames[_currentEarLeftIndex];
+            SyncRightSideFromLeftSelection();
+            UpdateModel();
+        }
+
+        public void BackwardEarLeftPart()
+        {
+            if (_earLeftPartNames.Count == 0)
+            {
+                return;
+            }
+
+            _currentEarLeftIndex--;
+            if (_currentEarLeftIndex < 0)
+            {
+                _currentEarLeftIndex = _earLeftPartNames.Count - 1;
+            }
+
+            earLeftPartName = _earLeftPartNames[_currentEarLeftIndex];
+            SyncRightSideFromLeftSelection();
             UpdateModel();
         }
 
@@ -349,33 +693,7 @@ namespace Synty.SidekickCharacters.Demo
             UpdateModel();
         }
 
-        /// <summary>
-        ///     Handles the click on the forward button for the Body Shape Preset.
-        /// </summary>
-        public void ForwardBodyShapePreset()
-        {
-            _currentBodyShapePresetIndex++;
-            if (_currentBodyShapePresetIndex >= _availableBodyShapes.Count)
-            {
-                _currentBodyShapePresetIndex = 0;
-            }
 
-            UpdateModel();
-        }
-
-        /// <summary>
-        ///     Handles the click on the backward button for the Body Shape Preset.
-        /// </summary>
-        public void BackwardBodyShapePreset()
-        {
-            _currentBodyShapePresetIndex--;
-            if (_currentBodyShapePresetIndex < 0)
-            {
-                _currentBodyShapePresetIndex = _availableBodyShapes.Count - 1;
-            }
-
-            UpdateModel();
-        }
 
         /// <summary>
         ///     Handles the click on the forward button for the Color Preset.
@@ -434,50 +752,70 @@ namespace Synty.SidekickCharacters.Demo
         }
 
         /// <summary>
+        ///     Rotates the character to the left by 45 degrees.
+        /// </summary>
+        public void RotateCharacterLeft()
+        {
+            if (_currentCharacter != null)
+            {
+                Debug.Log("Rotating character left.");
+                _currentCharacter.transform.Rotate(0, -45, 0);
+            }
+            else
+            {
+                Debug.LogWarning("Cannot rotate character left because current character is null.");
+            }
+        }
+
+        /// <summary>
+        ///     Rotates the character to the right by 45 degrees.
+        /// </summary>
+        public void RotateCharacterRight()
+        {
+            if (_currentCharacter != null)
+            {
+                Debug.Log("Rotating character right.");
+                _currentCharacter.transform.Rotate(0, 45, 0);
+            }
+            else
+            {
+                Debug.LogWarning("Cannot rotate character right because current character is null.");
+            }
+        }
+
+
+        /// <summary>
         ///     Updates the created character model.
         /// </summary>
         private void UpdateModel()
         {
             Debug.Log("RuntimePresetDemo UpdateModel called.");
 
-            // If there aren't enough presets, stop trying to update the model.
-            if (_availableHeadPresetDictionary.Values.Count < 1
-                || _availableUpperBodyPresetDictionary.Values.Count < 1
-                || _availableLowerBodyPresetDictionary.Values.Count < 1)
-            {
-                Debug.LogError("Missing required presets. UpperBody or LowerBody not loaded.");
 
+
+            SyncRightSideFromLeftSelection();
+            if (string.IsNullOrEmpty(headPartName) || string.IsNullOrEmpty(hairPartName) || string.IsNullOrEmpty(eyebrowLeftPartName))
+            {
+                Debug.LogError("Manual head parts are enabled but required head part names are missing.");
                 return;
             }
 
-            if (_availableBodyShapes.Count < 1)
-            {
-                Debug.LogError("Character load failed: no body shape presets were loaded.");
-                return;
-            }
 
-            if (_availableColorPresets.Count < 1)
-            {
-                Debug.LogError("Character load failed: no color presets were loaded.");
-                return;
-            }
-            if (_availableSkinColorPresets.Count < 1)
-            {
-                Debug.LogError("Character load failed: no skin color presets were loaded.");
-                return;
-            }
+            List<SkinnedMeshRenderer> partsToUse = new List<SkinnedMeshRenderer>();
 
-            // Create and populate the list of parts to use from the parts list, and the selected presets.
-            List<SidekickPartPreset> presets = new List<SidekickPartPreset>()
+
+            AddHeadParts(partsToUse);
+
+
+            List<SidekickPartPreset> bodyPresets = new List<SidekickPartPreset>()
             {
-                _availableHeadPresetDictionary.Values.ToArray()[_currentHeadPresetIndex],
                 _availableUpperBodyPresetDictionary.Values.ToArray()[_currentUpperBodyPresetIndex],
                 _availableLowerBodyPresetDictionary.Values.ToArray()[_currentLowerBodyPresetIndex]
             };
 
-            List<SkinnedMeshRenderer> partsToUse = new List<SkinnedMeshRenderer>();
 
-            foreach (SidekickPartPreset preset in presets)
+
+            foreach (SidekickPartPreset preset in bodyPresets)
             {
                 List<SidekickPartPresetRow> rows = SidekickPartPresetRow.GetAllByPreset(_dbManager, preset);
                 foreach (SidekickPartPresetRow row in rows)
@@ -572,10 +910,21 @@ namespace Synty.SidekickCharacters.Demo
 
             _currentCharacter = character;
 
+            if (SidekickCharacterManager.Instance != null)
+            {
+                SidekickCharacterManager.Instance.SetCurrentCharacter(character);
+            }
+            else
+            {
+                Debug.LogWarning("SidekickCharacterManager instance not found.");
+            }
+
+
             if (character != null && character.GetComponentsInChildren<SkinnedMeshRenderer>().Length > 0)
             {
                 character.transform.position = spawnPosition;
                 character.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                DontDestroyOnLoad(character);
                 Debug.Log($"Character loaded successfully: '{character.name}' with {partsToUse.Count} mesh parts. Spawned at {character.transform.position}");
             }
             else
@@ -585,6 +934,8 @@ namespace Synty.SidekickCharacters.Demo
 
 
         }
+
+
 
         /// <summary>
         ///     Gets a resource path for using with Resources.Load() from a full path.
