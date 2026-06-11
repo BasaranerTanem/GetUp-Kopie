@@ -58,6 +58,8 @@ public class GameManager : MonoBehaviour
 
         // Read break minutes from Scene A
         int breakMinutes = GameSettings.BreakMinutes;
+        // is shiort break mode enabled?
+        bool useShortBreak = GameSettings.UseShortBreak;
 
         // If value is zero or negative, set default 
         if (breakMinutes <= 0)
@@ -65,15 +67,22 @@ public class GameManager : MonoBehaviour
             Debug.LogWarning("BreakMinutes was 0 or not set. Defaulting to 1 minute for testing.");
             breakMinutes = 1;
         }
+            // Clamp slider-driven value to allowed range (1-45)
+        breakMinutes = Mathf.Clamp(breakMinutes, 1, 45);
         GameSettings.BreakMinutes = breakMinutes;
 
+        // Log the final break duration (short break mode may override later)
+        if (useShortBreak)
+            Debug.Log("Break duration will be overridden to 10 seconds (short break enabled).");
+        else
+            Debug.Log($"Break duration set to {breakMinutes} minutes ({breakMinutes * 60} seconds).");
 
 
         // Log the final break duration
         Debug.Log($"Break duration set to {breakMinutes} minutes ({breakMinutes * 60} seconds).");
 
         // Store internally in seconds
-
+        int breakSeconds = breakMinutes * 60;
 
         if (coachDirector == null)
         {
@@ -169,14 +178,14 @@ public class GameManager : MonoBehaviour
 
         int breakMinutes = GameSettings.BreakMinutes;
 
-        // 0 minutes = skip break
+        // If unset or invalid, default to 1 minute and clamp to 1-45
         if (breakMinutes <= 0)
-        {
-            GoToNextLevelOrEnd();
-            return;
-        }
+            breakMinutes = 1;
+        breakMinutes = Mathf.Clamp(breakMinutes, 1, 45);
 
-        float breakSeconds = breakMinutes * 60f;
+        float breakSeconds = GameSettings.UseShortBreak ? 10f : breakMinutes * 60f;
+        if (GameSettings.UseShortBreak)
+            Debug.Log("Short break mode active: using 10 seconds for the break.");
 
         _tenSecondWarningPlayed = false;
 

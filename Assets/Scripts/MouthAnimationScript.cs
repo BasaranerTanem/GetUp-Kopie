@@ -4,7 +4,7 @@ using UnityEngine;
 public class MouthAnimationScript : MonoBehaviour
 {
     public SkinnedMeshRenderer headMesh;
-    public string mouthBlendShapeName = "mouthopen";
+    public string mouthBlendShapeName = "MESHBlends.jawOpen";
 
     [Range(0.0001f, 0.2f)] public float sensitivity = 0.02f; // smaller => opens more
     [Range(0f, 30f)] public float smooth = 12f;

@@ -1,120 +1,156 @@
+using System.Collections;
+using System.IO;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using System.Collections;
+using Synty.SidekickCharacters.Demo;
 
 public class StartButtonDisable : MonoBehaviour
 {
-    // Reference to the button that should be disabled if no character is selected
     [SerializeField] private Button startButton;
-    
-    // Reference to a Text element to display the toast notification
-    [SerializeField] private TMPro.TextMeshProUGUI toastText;
-    
-    // Duration the toast should stay visible (in seconds)
+    [SerializeField] private TextMeshProUGUI toastText;
     [SerializeField] private float toastDuration = 2f;
 
-    // Coroutine reference to allow canceling previous toasts
+    [Header("Saved Character")]
+    [SerializeField] private string savedCharacterFileName = "SavedSidekickCharacter.json";
+
     private Coroutine toastCoroutine;
+    private Coroutine waitForManager;
+    private RuntimePresetDemo runtimePresetDemo;
 
-    // Initialize and validate character selection on start
-    void Start()
+    private string SavedCharacterPath =>
+        Path.Combine(Application.persistentDataPath, savedCharacterFileName);
+
+    private void OnEnable()
     {
-        // Validate character and update button state
-        ValidateCharacterSelection();
-
-        // Subscribe to the button click event
         if (startButton != null)
-        {
             startButton.onClick.AddListener(OnStartButtonClicked);
-        }
+
+        runtimePresetDemo = FindFirstObjectByType<RuntimePresetDemo>();
+        AttachToCharacterManager();
+        TryRestoreSavedCharacter();
+        ValidateCharacterSelection();
     }
 
-    // Check if a character exists and disable/enable the button accordingly
-    private void ValidateCharacterSelection()
+    private void OnDisable()
     {
-        var character = SidekickCharacterManager.Instance?.CurrentCharacter;
-        
-        if (character == null)
+        if (startButton != null)
+            startButton.onClick.RemoveListener(OnStartButtonClicked);
+
+        DetachFromCharacterManager();
+    }
+
+    private void AttachToCharacterManager()
+    {
+        if (SidekickCharacterManager.Instance != null)
         {
-            // No character selected - disable the button and grey it out
-            if (startButton != null)
-            {
-                startButton.interactable = false;
-            }
-            // Show text field when button is not interactable
-            if (toastText != null)
-            {
-                toastText.text = "You must create/choose a character before starting";
-                toastText.gameObject.SetActive(true);
-            }
+            SidekickCharacterManager.Instance.CurrentCharacterChanged += ValidateCharacterSelection;
+            return;
         }
-        else
+
+        if (waitForManager == null)
+            waitForManager = StartCoroutine(WaitForCharacterManager());
+    }
+
+    private void DetachFromCharacterManager()
+    {
+        if (SidekickCharacterManager.Instance != null)
+            SidekickCharacterManager.Instance.CurrentCharacterChanged -= ValidateCharacterSelection;
+
+        if (waitForManager != null)
         {
-            // Character exists - enable the button
-            if (startButton != null)
-            {
-                startButton.interactable = true;
-            }
-            // Hide text field when button is interactable
-            if (toastText != null)
-            {
-                toastText.gameObject.SetActive(false);
-            }
+            StopCoroutine(waitForManager);
+            waitForManager = null;
         }
     }
 
-    // Handle the start button click
+    private IEnumerator WaitForCharacterManager()
+    {
+        yield return new WaitUntil(() => SidekickCharacterManager.Instance != null);
+
+        waitForManager = null;
+
+        SidekickCharacterManager.Instance.CurrentCharacterChanged += ValidateCharacterSelection;
+        ValidateCharacterSelection();
+    }
+
+    public void ValidateCharacterSelection()
+    {
+        bool hasLiveCharacter = SidekickCharacterManager.Instance?.CurrentCharacter != null;
+        bool hasSavedCharacter = File.Exists(SavedCharacterPath);
+
+        Debug.Log("hasLiveCharacter: " + hasLiveCharacter);
+        Debug.Log("hasSavedCharacter: " + hasSavedCharacter);
+
+        bool canStart = hasLiveCharacter && hasSavedCharacter;
+
+        if (startButton != null)
+            startButton.interactable = canStart;
+
+        if (toastText != null)
+        {
+            toastText.text = canStart ? string.Empty : "You must create a character before starting";
+            toastText.gameObject.SetActive(!canStart);
+        }
+
+        Debug.Log("Can start: " + canStart);
+        Debug.Log("Live character: " + hasLiveCharacter);
+        Debug.Log("Saved character file exists: " + hasSavedCharacter);
+        Debug.Log("Saved path: " + SavedCharacterPath);
+    }
+
+    private void TryRestoreSavedCharacter()
+    {
+        if (SidekickCharacterManager.Instance?.CurrentCharacter != null)
+            return;
+
+        if (!File.Exists(SavedCharacterPath))
+            return;
+
+        if (runtimePresetDemo == null)
+            runtimePresetDemo = FindFirstObjectByType<RuntimePresetDemo>();
+
+        if (runtimePresetDemo == null)
+        {
+            Debug.LogWarning("RuntimePresetDemo not found in this scene. Saved character cannot be restored yet.");
+            return;
+        }
+
+        bool loaded = runtimePresetDemo.LoadSavedCharacter();
+        Debug.Log("Saved character restore attempt: " + loaded);
+    }
+
     private void OnStartButtonClicked()
     {
-        var character = SidekickCharacterManager.Instance?.CurrentCharacter;
+        bool hasLiveCharacter = SidekickCharacterManager.Instance?.CurrentCharacter != null;
+        bool hasSavedCharacter = File.Exists(SavedCharacterPath);
 
-        if (character == null)
+        if (!hasLiveCharacter || !hasSavedCharacter)
         {
-            // Character not set - show toast notification
-            ShowToast("You must create/choose a character before starting");
+            ShowToast("You must create a character before starting");
         }
-        // If character exists, button click continues normally (handled elsewhere)
     }
 
-    // Display a toast notification that auto-dismisses after the specified duration
     private void ShowToast(string message)
     {
-        // Cancel any existing toast coroutine
         if (toastCoroutine != null)
-        {
             StopCoroutine(toastCoroutine);
-        }
 
-        // Show the toast and start the dismiss timer
-        if (toastText != null)
-        {
-            toastText.text = message;
-            toastText.gameObject.SetActive(true);
-            toastCoroutine = StartCoroutine(DismissToastAfterDelay());
-        }
+        if (toastText == null)
+            return;
+
+        toastText.text = message;
+        toastText.gameObject.SetActive(true);
+        toastCoroutine = StartCoroutine(DismissToastAfterDelay());
     }
 
-    // Hide the toast notification after a delay
     private IEnumerator DismissToastAfterDelay()
     {
-        // Wait for the specified duration
         yield return new WaitForSeconds(toastDuration);
 
-        // Hide the toast
         if (toastText != null)
-        {
             toastText.gameObject.SetActive(false);
-        }
 
         toastCoroutine = null;
-    }
-
-    // Clean up event subscription when script is destroyed
-    private void OnDestroy()
-    {
-        if (startButton != null)
-        {
-            startButton.onClick.RemoveListener(OnStartButtonClicked);
-        }
     }
 }

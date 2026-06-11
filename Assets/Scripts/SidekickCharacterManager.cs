@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class SidekickCharacterManager : MonoBehaviour
@@ -5,6 +6,7 @@ public class SidekickCharacterManager : MonoBehaviour
     public static SidekickCharacterManager Instance { get; private set; }
 
     public GameObject CurrentCharacter { get; private set; }
+    public event Action CurrentCharacterChanged;
 
     private void Awake()
     {
@@ -25,5 +27,7 @@ public class SidekickCharacterManager : MonoBehaviour
         {
             DontDestroyOnLoad(character);
         }
+
+        CurrentCharacterChanged?.Invoke();
     }
 }

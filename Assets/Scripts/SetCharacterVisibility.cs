@@ -1,28 +1,36 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using System.Linq;
 using System.Collections.Generic;
 
 public class SetCharacterVisibility : MonoBehaviour
 {
-    // List of scene names where the character should be visible
-    [SerializeField] private List<string> visibleInScenes = new List<string>();
-    
+    // List of objects - if any are active, the character will be hidden
+    [SerializeField] private List<GameObject> hideWhenAnyActive = new List<GameObject>();
+
+    // Poll interval to check the referenced object's active state (seconds)
+    [SerializeField] private float pollInterval = 0.2f;
+
+    private float _pollTimer;
+    private bool _lastVisibility = true;
+
     // Initialize the script and set up scene change detection
     void Start()
     {
         // Preserve this GameObject across scene transitions
         DontDestroyOnLoad(gameObject);
-        // Check character visibility for the current scene
+        // Check character visibility for the current object(s)
         UpdateCharacterVisibility();
-        // Subscribe to scene load events to update character visibility when scenes change
-        SceneManager.sceneLoaded += OnSceneLoaded;
     }
     
-    // Callback triggered when a new scene is loaded
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    // Periodically check the referenced object's active state
+    private void Update()
     {
-        // Update character visibility based on the new scene
-        UpdateCharacterVisibility();
+        _pollTimer -= Time.deltaTime;
+        if (_pollTimer <= 0f)
+        {
+            _pollTimer = pollInterval;
+            UpdateCharacterVisibility();
+        }
     }
     
     // Update the character's visibility based on the current scene
@@ -32,13 +40,25 @@ public class SetCharacterVisibility : MonoBehaviour
         var character = SidekickCharacterManager.Instance?.CurrentCharacter;
         if (character != null)
         {
-            // Get the name of the currently active scene
-            string currentSceneName = SceneManager.GetActiveScene().name;
-            // Check if this scene is in the visible scenes list
-            bool shouldBeVisible = visibleInScenes.Contains(currentSceneName);
-            // Apply the visibility setting
-            character.SetActive(shouldBeVisible);
-            Debug.Log($"Character visibility set to {shouldBeVisible} for scene '{currentSceneName}'.");
+            // Determine desired visibility: hide if any object in `hideWhenAnyActive` is active
+            bool shouldBeVisible = true;
+
+            if (hideWhenAnyActive != null && hideWhenAnyActive.Count > 0)
+            {
+                bool anyActive = hideWhenAnyActive.Any(o => o != null && o.activeInHierarchy);
+                if (anyActive)
+                {
+                    shouldBeVisible = false;
+                }
+            }
+
+            // Only apply the change when it differs from the last applied state
+            if (shouldBeVisible != _lastVisibility)
+            {
+                character.SetActive(shouldBeVisible);
+                _lastVisibility = shouldBeVisible;
+                Debug.Log($"Character visibility set to {shouldBeVisible} (hidden because an associated object is active: {(!shouldBeVisible)}).");
+            }
         }
         else
         {
@@ -49,7 +69,6 @@ public class SetCharacterVisibility : MonoBehaviour
     // Clean up event subscriptions when the script is destroyed
     private void OnDestroy()
     {
-        // Unsubscribe from scene load events to prevent memory leaks
-        SceneManager.sceneLoaded -= OnSceneLoaded;
+        // Nothing to unsubscribe (no scene events used)
     }
 }
