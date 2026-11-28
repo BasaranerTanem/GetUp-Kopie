@@ -1,6 +1,7 @@
 # GetUp
+This project is a  Unity VR/XR project for Meta Quest, built with the Meta XR SDK, Movement SDK and URP. that supports mental imagery to promote short movement breaks during sedentary activities such as studying. Users observe a prototypical avatar in a simplified virtual laboratory room as it interrupts sitting with a three-minute movement break, so they can imagine themselves doing the same. The intervention consists of three scenes: a menu, a scene with a female avatar and a scene with a male avatar.
 
-A Unity XR project for Meta Quest, built with the Meta XR SDK, Movement SDK and URP.
+
 
 ## Requirements
 
