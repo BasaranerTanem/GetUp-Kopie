@@ -6538,8 +6538,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84b6f1ce4e51947e4b886e9f88c2bdfc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneLoader
-  fadeImage: {fileID: 0}
-  fadeDuration: 0.75
 --- !u!4 &978001633 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3778921118949953956, guid: d4ea6a0a3bc325444a4f332171438fcd, type: 3}
@@ -7153,8 +7151,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84b6f1ce4e51947e4b886e9f88c2bdfc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneLoader
-  fadeImage: {fileID: 0}
-  fadeDuration: 0.75
 --- !u!1 &1820670839
 GameObject:
   m_ObjectHideFlags: 0
