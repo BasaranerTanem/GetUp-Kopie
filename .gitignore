@@ -19,7 +19,6 @@ mono_crash.*
 *BackUpThisFolder*
 
 # Samples (not needed)
-Assets/Samples/
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
 /[Mm]emoryCaptures/
